@@ -1,0 +1,12 @@
+server {
+  listen 80;
+  listen [::]:80;
+  server_tokens off;
+  location = /health { return 200 'ok'; }
+  # Internal service-to-service endpoints are never exposed publicly.
+  location ~ ^/api/[^/]+/internal { return 404; }
+  location /api/auth/    { proxy_pass ${AUTH_URL}/;         include /etc/nginx/proxy.conf; }
+  location /api/wellness/ { proxy_pass ${WELLNESS_URL}/;     include /etc/nginx/proxy.conf; }
+  location /api/tasks/   { proxy_pass ${PRODUCTIVITY_URL}/; include /etc/nginx/proxy.conf; }
+  location /api/notify/  { proxy_pass ${NOTIFICATION_URL}/; include /etc/nginx/proxy.conf; }
+}

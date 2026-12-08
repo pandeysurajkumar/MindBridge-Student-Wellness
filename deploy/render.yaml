@@ -1,0 +1,71 @@
+# Render blueprint. Create via Dashboard > New > Blueprint. Fill the sync:false secrets when prompted.
+databases:
+  - { name: mindbridge-auth, databaseName: mindbridge_auth, user: mindbridge, plan: free }
+  - { name: mindbridge-wellness, databaseName: mindbridge_wellness, user: mindbridge, plan: free }
+  - { name: mindbridge-productivity, databaseName: mindbridge_productivity, user: mindbridge, plan: free }
+  - { name: mindbridge-notify, databaseName: mindbridge_notify, user: mindbridge, plan: free }
+services:
+  - { type: keyvalue, name: mindbridge-redis, plan: free, ipAllowList: [] }
+  - type: pserv
+    name: auth-service
+    runtime: docker
+    dockerContext: services/auth-service
+    dockerfilePath: services/auth-service/Dockerfile
+    envVars:
+      - { key: PORT, value: 4001 }
+      - { key: DATABASE_URL, fromDatabase: { name: mindbridge-auth, property: connectionString } }
+      - { key: REDIS_URL, fromService: { type: keyvalue, name: mindbridge-redis, property: connectionString } }
+      - { key: JWT_SECRET, generateValue: true }
+      - { key: INTERNAL_KEY, generateValue: true }
+  - type: pserv
+    name: wellness-service
+    runtime: docker
+    dockerContext: services/wellness-service
+    dockerfilePath: services/wellness-service/Dockerfile
+    envVars:
+      - { key: PORT, value: 4002 }
+      - { key: DATABASE_URL, fromDatabase: { name: mindbridge-wellness, property: connectionString } }
+      - { key: REDIS_URL, fromService: { type: keyvalue, name: mindbridge-redis, property: connectionString } }
+      - { key: JWT_SECRET, generateValue: true }
+      - { key: INTERNAL_KEY, generateValue: true }
+  - type: pserv
+    name: productivity-service
+    runtime: docker
+    dockerContext: services/productivity-service
+    dockerfilePath: services/productivity-service/Dockerfile
+    envVars:
+      - { key: PORT, value: 4003 }
+      - { key: DATABASE_URL, fromDatabase: { name: mindbridge-productivity, property: connectionString } }
+      - { key: REDIS_URL, fromService: { type: keyvalue, name: mindbridge-redis, property: connectionString } }
+      - { key: JWT_SECRET, generateValue: true }
+      - { key: INTERNAL_KEY, generateValue: true }
+  - type: pserv
+    name: notification-service
+    runtime: docker
+    dockerContext: services/notification-service
+    dockerfilePath: services/notification-service/Dockerfile
+    envVars:
+      - { key: PORT, value: 4004 }
+      - { key: DATABASE_URL, fromDatabase: { name: mindbridge-notify, property: connectionString } }
+      - { key: REDIS_URL, fromService: { type: keyvalue, name: mindbridge-redis, property: connectionString } }
+      - { key: JWT_SECRET, generateValue: true }
+      - { key: INTERNAL_KEY, generateValue: true }
+      # Notes: JWT_SECRET and INTERNAL_KEY must be IDENTICAL across services. After the first deploy,
+      # copy generated values to all four services (or set them in an environment group). Wellness also needs JOURNAL_KEY (openssl rand -hex 32).
+  - type: web
+    name: mindbridge-gateway
+    runtime: docker
+    dockerContext: gateway
+    dockerfilePath: gateway/Dockerfile
+    envVars:
+      - { key: AUTH_URL, value: "http://auth-service:4001" }
+      - { key: WELLNESS_URL, value: "http://wellness-service:4002" }
+      - { key: PRODUCTIVITY_URL, value: "http://productivity-service:4003" }
+      - { key: NOTIFICATION_URL, value: "http://notification-service:4004" }
+  - type: web
+    name: mindbridge-frontend
+    runtime: docker
+    dockerContext: frontend
+    dockerfilePath: frontend/Dockerfile
+    envVars:
+      - { key: GATEWAY_URL, fromService: { type: web, name: mindbridge-gateway, property: hostport } }
